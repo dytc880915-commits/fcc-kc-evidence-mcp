@@ -2,7 +2,7 @@
 
 Supply a **trusted, immutable export**, never an in-use or shared database. Keep all files local. Only use data you are allowed to process. This repository does not grant rights to third-party records.
 
-The launcher expects this layout, relative to the project root:
+The launcher expects this layout relative to the working directory, or use `--root` to select the folder containing the pointer:
 
 ```text
 runtime/extension-data/

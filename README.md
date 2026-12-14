@@ -1,5 +1,8 @@
 # FCC/KC Evidence MCP
 
+[![Offline data checks](https://github.com/dytc880915-commits/fcc-kc-evidence-mcp/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/dytc880915-commits/fcc-kc-evidence-mcp/actions/workflows/checks.yml)
+[Releases](https://github.com/dytc880915-commits/fcc-kc-evidence-mcp/releases) · [한국어](README.ko.md) · [How it was tested](CHANGELOG.md) · [Security](SECURITY.md)
+
 **One FCC ID, two applications: how many grants?** The answer can be unknown.
 This Python reader keeps current certification rows, distinct application links and verified grants separate when an AI client queries US FCC and Korean KC records. It includes a local, read-only [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server.
 
@@ -7,7 +10,7 @@ This Python reader keeps current certification rows, distinct application links 
 
 ## From two exports to searchable data
 
-Run from the repository root with Python 3.12. These commands use only the standard library and **synthetic** rows. Start in a fresh checkout. The second build makes a new immutable version; it does not overwrite the first.
+Use Python 3.11 or 3.12. Download the [v1.0.0 source archive](https://github.com/dytc880915-commits/fcc-kc-evidence-mcp/releases/tag/v1.0.0), extract it and open its root directory. Run `python demo.py` for a self-contained trial or keep the two versions using the commands below. These examples need only the standard library and **synthetic** rows. Work in an empty checkout. The second build makes a new immutable version; it does not overwrite the first.
 
 ```sh
 python -m cert_pipeline build v1 --fcc examples/fcc.csv --kc examples/kc.csv --non-final KC:2026-11-24
@@ -29,7 +32,9 @@ The synthetic example has **1** FCC record, **2** linked applications, and **nul
 
 ```json
 {
-  "version": "fixture-a",
+  "version": "v2",
+  "correctedApplications": 1,
+  "labBeforeAndAfter": ["Demo Lab West", "Demo Lab South"],
   "fccRows": 1,
   "linkedFccApplications": 2,
   "verifiedGrants": null,
@@ -40,6 +45,20 @@ The synthetic example has **1** FCC record, **2** linked applications, and **nul
 }
 ```
 
+## Install the command line tools
+
+Use a fresh virtual environment. From the extracted source directory:
+
+```sh
+python -m pip install ".[mcp,imports]"
+fcc-kc --help
+fcc-kc-mcp --help
+```
+
+Alternatively install the downloaded wheel with `python -m pip install "./fcc_kc_evidence_mcp-1.0.0-py3-none-any.whl[mcp,imports]"`. No package registry publication is required. For a dependency-free CSV/JSONL install, omit the brackets and extras. The MCP launcher requires the `mcp` extra. For optional KC browser imports use `[imports,browser]` and install the Playwright browser as described in [PIPELINE.md](PIPELINE.md).
+
+`fcc-kc` is the installed equivalent of `python -m cert_pipeline`. The two installed commands default to `./runtime/extension-data` under the **working directory**, not your Python installation. Use the same absolute `--root` for both commands. For example, run `fcc-kc --root ./inputs/demo build first --fcc examples/fcc.csv --kc examples/kc.csv` followed by `fcc-kc-mcp --root ./inputs/demo`. Stop the local process with Ctrl+C.
+
 ## What the tools answer
 
 | Tool | Example question | What the answer means |
@@ -49,6 +68,8 @@ The synthetic example has **1** FCC record, **2** linked applications, and **nul
 | `fcc_kc.query_records` | Which KC entries match this exact manufacturer in a period? | Inclusive date range, total and cursor page. FCC also returns distinct FCC IDs. |
 
 The same queries work directly through Python. [demo.py](demo.py) shows all required inputs for the two lookups.
+
+**Source status:** offline imports are the reproducible path. Live collection is optional, experimental and never runs in the tests or MCP server. The US search service returned HTTP 403 during release testing; saved filings were replayed instead. Do not interpret a blocked or partial search as zero activity.
 
 ## Try a real MCP session locally
 
