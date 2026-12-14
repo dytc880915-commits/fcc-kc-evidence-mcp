@@ -8,12 +8,14 @@ import re
 import tempfile
 import time
 from urllib.parse import urljoin
+from zipfile import BadZipFile, ZipFile
 
 from .normalize import application, identifier, day, read_file, text
 
 FCC_SEARCH = "https://apps.fcc.gov/oetcf/eas/reports/GenericSearch.cfm"
 FCC_RESULTS = "https://apps.fcc.gov/oetcf/eas/reports/GenericSearchResult.cfm?RequestTimeout=500"
 KC_SEARCH = "https://www.rra.go.kr/ko/license/A_c_search.do"
+KC_ORIGIN = "https://www.rra.go.kr/"
 
 
 def period(start, end):
@@ -82,19 +84,51 @@ def detail(page, cert, link, stamp):
     entry = {"FCC ID": cert, "FCC ID URL": link, "Application Form Date": stamp,
              "제조사 이름": name}
     equipment = _section(page, "Equipment Class")
+    description = "Description of product as it is marketed"
+    # Some Form 731 pages append explanatory text to the field label.
+    for key, value in equipment.items():
+        if key == description or key.startswith(description + ": (NOTE:"):
+            entry["Application"] = value
+            break
     for data, names in [
         (applicant, {"Country":"제조사 국가", "Zip Code":"제조사 우편번호",
                      "State":"제조사 주", "City":"제조사 도시", "Line one":"제조사 주소"}),
         (firm, {"Firm Name":"시험기관 이름"}),
         (_section(page, "TCB Information"), {"TCB Scope":"제조사 인증코드"}),
         (_section(page, "Application Purpose"), {"Application is for":"인증 형식"}),
-        (equipment, {"Equipment Class":"Equipment Class",
-                     "Description of product as it is marketed":"Application"}),
+        (equipment, {"Equipment Class":"Equipment Class"}),
     ]:
         for label, key in names.items():
             if label in data:
                 entry[key] = data[label]
     return entry
+
+
+def result_links(result, first, last):
+    """Validate one HTML table. A multi-band filing can span several rows."""
+    rows = result.select("tbody#offTblBdy tr")
+    if not rows or len(rows) > 500:
+        raise ValueError("empty_unrecognized_or_paginated_fcc_window")
+    links = {}
+    for row in rows:
+        cells = row.find_all("td")
+        if len(cells) < 14:
+            raise ValueError("fcc_columns_changed")
+        anchor = cells[1].find("a", href=re.compile(r"GetTcb731Report[.]do"))
+        if not anchor:
+            raise ValueError("missing_view_form")
+        link = urljoin(FCC_SEARCH, anchor["href"])
+        cert = identifier(tidy(cells[11].get_text(" ")))
+        if not link.startswith("https://apps.fcc.gov/tcb/GetTcb731Report.do?"):
+            raise ValueError("unexpected_fcc_endpoint")
+        key = cert, application(link, cert)
+        stamp = day(tidy(cells[13].get_text(" ")))
+        if not first.isoformat() <= stamp <= last.isoformat():
+            raise ValueError("fcc_period_mismatch")
+        if key in links and links[key][1] != stamp:
+            raise ValueError("conflicting_fcc_dates")
+        links.setdefault(key, (link, stamp))
+    return links
 
 
 def fcc_rows(start, end, *, transport=None):
@@ -118,31 +152,38 @@ def fcc_rows(start, end, *, transport=None):
                     outputformat="HTML", show_records="500")
         time.sleep(1)
         result = html_page(client, "POST", FCC_RESULTS, data=data)
-        rows = result.select("tbody#offTblBdy tr")
-        if not rows or len(rows) > 100 or result.find("input", value=re.compile("show next", re.I)):
+        if result.find("input", value=re.compile("show next", re.I)):
             raise ValueError("empty_unrecognized_or_paginated_fcc_window")
-        for row in rows:
-            cells = row.find_all("td")
-            if len(cells) < 14:
-                raise ValueError("fcc_columns_changed")
-            anchor = cells[1].find("a", href=re.compile(r"GetTcb731Report[.]do"))
-            if not anchor:
-                raise ValueError("missing_view_form")
-            link = urljoin(FCC_SEARCH, anchor["href"])
-            cert = identifier(tidy(cells[11].get_text(" ")))
-            if not link.startswith('https://apps.fcc.gov/tcb/GetTcb731Report.do?'):
-                raise ValueError('unexpected_fcc_endpoint')
-            application(link, cert)
-            stamp = day(tidy(cells[13].get_text(" ")))
-            if not first.isoformat() <= stamp <= last.isoformat():
-                raise ValueError("fcc_period_mismatch")
+        links = result_links(result, first, last)
+        if len(links) > 100:
+            raise ValueError("split_fcc_period")
+        for (cert, _), (link, stamp) in links.items():
             time.sleep(1)
             yield detail(html_page(client, "GET", link), cert, link, stamp)
 
 
+def _workbook_suffix(path):
+    """Some RRA exports advertise .xls but contain an OOXML workbook."""
+    if not 0 < path.stat().st_size <= 32_000_000:
+        raise ValueError("invalid_export_size")
+    with path.open("rb") as stream:
+        signature = stream.read(8)
+    if signature == bytes.fromhex("d0cf11e0a1b11ae1"):
+        return ".xls"
+    if signature.startswith(b"PK\x03\x04"):
+        try:
+            with ZipFile(path) as book:
+                if ({"[Content_Types].xml", "xl/workbook.xml"} <= set(book.namelist())
+                        and sum(item.file_size for item in book.infolist()) <= 128_000_000):
+                    return ".xlsx"
+        except BadZipFile:
+            pass
+    raise ValueError("invalid_kc_workbook")
+
+
 def download_kc(page, first, last, folder):
     response = page.goto(KC_SEARCH, wait_until="domcontentloaded", timeout=30_000)
-    if not response or response.status != 200 or not page.url.startswith("https://www.rra.go.kr/"):
+    if not response or response.status != 200 or page.url != KC_SEARCH:
         raise ValueError("kc_search_unavailable")
     page.fill("#surch_for2", first.strftime("%Y%m%d"))
     page.fill("#surch_for2_1", last.strftime("%Y%m%d"))
@@ -150,13 +191,12 @@ def download_kc(page, first, last, folder):
         page.evaluate("() => window.excel()")
     download = pending.value
     suffix = Path(download.suggested_filename).suffix.lower()
-    if suffix not in (".xls", ".xlsx") or not download.url.startswith("https://www.rra.go.kr/"):
+    if (page.url != KC_SEARCH or suffix not in (".xls", ".xlsx")
+            or not download.url.startswith((KC_ORIGIN, "blob:" + KC_ORIGIN))):
         raise ValueError("unexpected_kc_export")
-    path = folder / ("export" + suffix)
-    download.save_as(str(path))
-    if not 0 < path.stat().st_size <= 32_000_000:
-        raise ValueError("invalid_export_size")
-    return path
+    pending = folder / "export.download"
+    download.save_as(str(pending))
+    return pending.rename(folder / ("export" + _workbook_suffix(pending)))
 
 
 def kc_rows(start, end):

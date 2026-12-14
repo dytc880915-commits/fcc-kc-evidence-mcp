@@ -9,7 +9,11 @@ import re
 from urllib.parse import unquote, urlsplit
 
 from extension_server.query import form_url
-from .fields import COLUMNS, OMIT
+from .fields import COLUMNS, KC, OMIT
+
+# Match the complete RRA export layout before renaming its three date/status/ID
+# labels. Never infer fields from column count alone.
+RRA_COLUMNS = (*KC[:4], "인증 연월일", "인증 상태", "인증번호", *KC[7:])
 
 
 def day(value):
@@ -25,7 +29,7 @@ def day(value):
     raise ValueError("invalid_date")
 
 
-def text(value):
+def text(value, *, max_length=4096):
     if isinstance(value, datetime):
         return value.date().isoformat()
     if isinstance(value, date):
@@ -35,7 +39,7 @@ def text(value):
     if not isinstance(value, (int, float, str)) or isinstance(value, bool):
         raise ValueError("invalid_cell")
     value = str(value).strip()
-    if len(value) > 4096 or "\x00" in value:
+    if len(value) > max_length or "\x00" in value:
         raise ValueError("invalid_cell")
     return value
 
@@ -62,7 +66,9 @@ def normalize(source, row):
     columns = COLUMNS[source]
     if not isinstance(row, dict) or set(row).difference(columns):
         raise ValueError("unknown_column")
-    clean = {k: text(row[k]) for k in columns if k in row and k not in OMIT}
+    # RRA derivative model lists can span thousands of characters in one cell.
+    clean = {k: text(row[k], max_length=32767 if k == "파생모델명" else 4096)
+             for k in columns if k in row and k not in OMIT}
     key, when = (columns[0], columns[3]) if source == "FCC" else (columns[6], columns[4])
     cert = clean[key] = identifier(clean.get(key, ""))
     stamp = clean[when] = day(clean.get(when, ""))
@@ -81,6 +87,8 @@ def table(source, rows):
     header = [text(x) for x in next(rows, ())]
     numbered = source == "KC" and header[:1] in (["번호"], ["No"], ["NO"])
     names = header[1:] if numbered else header
+    if source == "KC" and tuple(names) == RRA_COLUMNS:
+        names = KC
     if not names or len(set(names)) != len(names) or set(names) - set(COLUMNS[source]):
         raise ValueError("invalid_header")
     if source == "KC" and set(names) != set(COLUMNS[source]):
