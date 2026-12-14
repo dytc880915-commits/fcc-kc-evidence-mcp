@@ -1,0 +1,5 @@
+include README.ko.md PIPELINE.md CONTRIBUTING.md SNAPSHOT.md IMPACT.md SECURITY.md CHANGELOG.md
+include LICENSE benchmark.py demo.py Dockerfile .dockerignore
+include examples/fcc.csv examples/fcc-correction.csv examples/kc.csv
+include tests/*.py tests/requirements.txt cert_pipeline/*.txt extension_server/requirements.txt
+include .github/workflows/checks.yml

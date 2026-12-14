@@ -1,0 +1,3 @@
+FCC ID,FCC ID URL,Application Form ID,Application Form Date,제조사 이름,제조사 담당자 이름,제조사 담당자 연락처,제조사 담당자 이메일주소,제조사 홈페이지,제조사 국가,제조사 인증코드,인증 형식,시험기관 이름,시험기관 담당자 이름,시험기관 담당자 연락처,시험기관 담당자 이메일주소,시험기관 홈페이지,시험기관 국가URL,인증기관 이름,Application,Equipment Class,제조사 우편번호,제조사 주,제조사 도시,제조사 주소,이력,현재,시험기관 국가,홈피도메인,도메인국가,국가번호 국가,최종 시험기관 국가,제조사최종주소,제조사최종도시,제조사최종주,시험기관 이름매핑
+2TEST-A,https://apps.fcc.gov/tcb/GetTcb731Report.do?applicationId=App%2B%2F%3D%3D&fcc_id=2TEST-A,,2026-11-19,Demo Devices,,,,,Example,,Original Equipment,Demo Lab East,,,,,,,Example radio,Example class,,,,,,,,,,,,,,,
+2TEST-A,https://apps.fcc.gov/tcb/GetTcb731Report.do?applicationId=app2&fcc_id=2TEST-A,,2026-11-20,Demo Devices,,,,,Example,,Original Equipment,Demo Lab West,,,,,,,Example radio,Example class,,,,,,,,,,,,,,,

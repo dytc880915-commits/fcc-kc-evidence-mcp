@@ -85,7 +85,7 @@ def build_app(reader, *, host):
     tools=_build_tools()
     entries={k:getattr(reader,k.removeprefix(_PREFIX)) for k in tools}
     validate={k:jsonschema.Draft202012Validator(t.inputSchema) for k,t in tools.items()}
-    server=Server("fcc-kc-evidence-mcp",version="0.1.0",
+    server=Server("fcc-kc-evidence-mcp",version="1.0.0",
         instructions="Use only for stored FCC/KC public data. Distinguish stored counts and official coverage. No writes or reports.")
     limiter=anyio.CapacityLimiter(2)
 

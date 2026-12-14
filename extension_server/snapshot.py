@@ -39,6 +39,36 @@ class Snapshot:
     known_non_final_dates: dict
 
     @classmethod
+    def open_current(cls, root):
+        """Both CLI and MCP accept the same sealed manifest, never a bare DB."""
+        root = Path(root).absolute()
+        pointer = root / "snapshot.json"
+        if (pointer.resolve(strict=True) != pointer or not pointer.is_file()
+                or pointer.stat().st_nlink != 1):
+            raise ValueError("invalid_snapshot_pointer")
+        with pointer.open("rb") as stream:
+            raw = stream.read(1025)
+        if len(raw) > 1024:
+            raise ValueError("invalid_snapshot_pointer")
+
+        def unique(pairs):
+            doc = dict(pairs)
+            if len(pairs) != len(doc):
+                raise ValueError("invalid_snapshot_pointer")
+            return doc
+
+        config = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+        if (not isinstance(config, dict)
+                or not isinstance(config.get("version"), str)
+                or set(config) - {"version", "sha256", "knownNonFinalDates"}
+                or not isinstance(config.get("sha256"), str)
+                or not re.fullmatch("[a-f0-9]{64}", config["sha256"])
+                or not isinstance(config.get("knownNonFinalDates", {}), dict)):
+            raise ValueError("invalid_snapshot_pointer")
+        return cls.load(root, config["version"], expected_sha256=config["sha256"],
+                        known_non_final_dates=config.get("knownNonFinalDates"))
+
+    @classmethod
     def load(cls, base, version, *, expected_sha256=None, known_non_final_dates=None):
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}", version):
             raise ValueError("invalid_snapshot_version")

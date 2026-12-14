@@ -13,6 +13,7 @@ class LaunchContract(unittest.TestCase):
         from extension_server.launch import parse
         p=parse([])
         self.assertEqual((p.bind,p.port),("127.0.0.1",19741))
+        self.assertEqual(parse(["--root", "example"]).root, Path("example"))
         for opts in (["--bind","0.0.0.0"],["--port","9999"],["--lan"],
                      ["--bind","::"]):
             with self.subTest(opts=opts), self.assertRaises(ValueError):

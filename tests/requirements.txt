@@ -1,0 +1,3 @@
+-r ../extension_server/requirements.txt
+-r ../cert_pipeline/requirements.txt
+XlsxWriter==3.3.6
