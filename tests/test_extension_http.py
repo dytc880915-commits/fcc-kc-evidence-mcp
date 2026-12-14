@@ -63,7 +63,24 @@ class HttpContract(unittest.TestCase):
             with listening(build_app(reader,host=host),s) as port:
                 asyncio.run(self.sdk_checks(f"http://127.0.0.1:{port}/mcp"))
 
-    async def sdk_checks(self,url):
+    def test_built_and_corrected_snapshot_via_real_sdk(self):
+        from cert_pipeline.store import build
+        from cert_pipeline.normalize import read_file
+        from extension_server.launch import read_sealed_snapshot
+        from extension_server.query import Reader
+        from extension_server.http_mcp import build_app
+        inputs = Path(__file__).resolve().parents[1] / "examples"
+        build(self.root,"one",[("FCC",read_file("FCC",inputs / "fcc.csv")),
+                              ("KC",read_file("KC",inputs / "kc.csv"))])
+        build(self.root,"two",[("FCC",read_file("FCC",inputs / "fcc-correction.csv"))],base="one")
+        reader = Reader(read_sealed_snapshot(self.root.resolve()))
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1",0))
+            host = f"127.0.0.1:{sock.getsockname()[1]}"
+            with listening(build_app(reader,host=host),sock) as port:
+                asyncio.run(self.sdk_checks(f"http://127.0.0.1:{port}/mcp", "two"))
+
+    async def sdk_checks(self,url,version="fixture-a"):
         async with httpx.AsyncClient(trust_env=False,timeout=15) as client:
             self.assertEqual((await client.get(url,headers={"Origin":"https://example.invalid"})).status_code,403)
             self.assertEqual((await client.get(url,headers={"Host":"example.invalid"})).status_code,403)
@@ -76,7 +93,11 @@ class HttpContract(unittest.TestCase):
                                     "fcc_kc.lookup_certification","fcc_kc.query_records"})
                     self.assertTrue(all(t.annotations.readOnlyHint for t in listed))
                     info=await session.call_tool("fcc_kc.get_dataset_info")
-                    self.assertEqual(info.structuredContent["sourceDataVersion"],"fixture-a")
+                    self.assertEqual(info.structuredContent["sourceDataVersion"],version)
+                    page = await session.call_tool("fcc_kc.query_records", {
+                        "source":"KC", "from_date":"2026-11-01", "to_date":"2026-11-30"})
+                    self.assertEqual(page.structuredContent["recordCount"],2)
+                    self.assertEqual(page.structuredContent["sourceDataVersion"],version)
                     r=await session.call_tool("fcc_kc.lookup_certification",{"source":"FCC","certification_id":"2TEST-A"})
                     self.assertEqual(r.structuredContent["linkedFccApplicationCount"],2)
                     r=await session.call_tool("fcc_kc.lookup_certification",{"source":"KC","certification_id":"R-R-TEST-2"})

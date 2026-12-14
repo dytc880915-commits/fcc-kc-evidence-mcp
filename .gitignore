@@ -11,3 +11,11 @@ runtime/
 .DS_Store
 .vscode/
 .idea/
+inputs/
+*.xls
+*.xlsx
+*.jsonl
+*.csv
+!examples/fcc.csv
+!examples/fcc-correction.csv
+!examples/kc.csv

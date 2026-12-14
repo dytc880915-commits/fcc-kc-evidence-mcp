@@ -3,7 +3,19 @@
 **One FCC ID, two applications: how many grants?** The answer can be unknown.
 This Python reader keeps current certification rows, distinct application links and verified grants separate when an AI client queries US FCC and Korean KC records. It includes a local, read-only [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server.
 
-[Usage context](IMPACT.md) · [Snapshot format](SNAPSHOT.md) · [Contribute](CONTRIBUTING.md)
+[Data workflow](PIPELINE.md) · [한국어 시작하기](README.ko.md) · [Usage context](IMPACT.md) · [Snapshot format](SNAPSHOT.md) · [Contribute](CONTRIBUTING.md)
+
+## From two exports to searchable data
+
+Run from the repository root with Python 3.12. These commands use only the standard library and **synthetic** rows. Start in a fresh checkout. The second build makes a new immutable version; it does not overwrite the first.
+
+```sh
+python -m cert_pipeline build v1 --fcc examples/fcc.csv --kc examples/kc.csv --non-final KC:2026-11-24
+python -m cert_pipeline build v2 --base v1 --fcc examples/fcc-correction.csv
+python -m cert_pipeline summary FCC 2026-11-01 2026-11-30 --by month lab
+```
+
+Expected: two FCC applications share one current ID, two KC registrations survive, and the lab changes from Demo Lab West to Demo Lab South. The read-only MCP service can load this snapshot. See [the import contract and optional collectors](PIPELINE.md) before using real inputs.
 
 ## Try it offline
 
@@ -43,7 +55,7 @@ The same queries work directly through Python. [demo.py](demo.py) shows all requ
 Create a virtual environment with `python -m venv .venv`. Activate it with `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in a POSIX shell, then:
 
 ```sh
-python -m pip install -r extension_server/requirements.txt
+python -m pip install -r tests/requirements.txt
 python -m unittest discover -s tests -v
 ```
 
@@ -53,7 +65,7 @@ For your own **trusted, standalone snapshot**, see [the input contract](SNAPSHOT
 
 ## Scope and provenance
 
-This is the standalone reader extracted from a larger certification-data project, **not** the hosted ChatGPT plugin, a scraper, an official regulator feed or a complete dataset. It requires no connection to the hosted service. The fixtures are fictitious. For authoritative information, check the [FCC](https://apps.fcc.gov/oetcf/eas/reports/GenericSearch.cfm) or [Korea's RRA](https://www.rra.go.kr/) directly.
+This is a standalone reader and import pipeline extracted and adapted from a larger certification-data project, **not** the hosted ChatGPT plugin, an official regulator feed or a complete dataset. It requires no hosted account. The optional collection adapters are experimental. The fixtures are fictitious. For authoritative information, check the [FCC](https://apps.fcc.gov/oetcf/eas/reports/GenericSearch.cfm) or [Korea's RRA](https://www.rra.go.kr/) directly.
 
 ## License
 

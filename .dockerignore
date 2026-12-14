@@ -1,0 +1,14 @@
+**
+!extension_server/
+!extension_server/*.py
+!extension_server/requirements.txt
+!cert_pipeline/
+!cert_pipeline/*.py
+!cert_pipeline/requirements.txt
+!tests/
+!tests/*.py
+!tests/requirements.txt
+!examples/
+!examples/*.csv
+!demo.py
+!LICENSE
