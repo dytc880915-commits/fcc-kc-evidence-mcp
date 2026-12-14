@@ -15,7 +15,7 @@ import uvicorn
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-from test_extension_data import fixture
+from tests.test_extension_data import fixture
 
 
 @contextlib.contextmanager
@@ -87,7 +87,8 @@ class HttpContract(unittest.TestCase):
             self.assertEqual((await client.get(url.replace("/mcp","/report"))).status_code,404)
             async with streamable_http_client(url,http_client=client) as (rx,tx,_):
                 async with ClientSession(rx,tx) as session:
-                    await session.initialize()
+                    handshake = await session.initialize()
+                    self.assertEqual(handshake.serverInfo.version, "1.0.0")
                     listed=(await session.list_tools()).tools
                     self.assertEqual({x.name for x in listed}, {"fcc_kc.get_dataset_info",
                                     "fcc_kc.lookup_certification","fcc_kc.query_records"})

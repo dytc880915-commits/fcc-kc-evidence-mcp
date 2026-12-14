@@ -3,9 +3,7 @@
 
 """Run the independent MCP on loopback only."""
 import argparse
-import json
 from pathlib import Path
-import re
 import sqlite3
 
 import uvicorn
@@ -19,6 +17,8 @@ def parse(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bind",default="127.0.0.1",help="Local validation accepts IPv4 loopback only.")
     parser.add_argument("--port",type=int,default=19741)
+    parser.add_argument("--root", type=Path, default=Path("runtime") / "extension-data",
+                        help="Trusted root holding snapshot.json; defaults to ./runtime/extension-data")
     args,rest=parser.parse_known_args(argv)
     if rest or args.bind!="127.0.0.1" or not 10000<=args.port<=65535:
         raise ValueError("only_local_validation_profile_allowed")
@@ -26,26 +26,13 @@ def parse(argv=None):
 
 
 def read_sealed_snapshot(root):
-    pointer=root/"snapshot.json"
-    if pointer.resolve(strict=True)!=pointer or not pointer.is_file() or pointer.stat().st_nlink!=1:
-        raise ValueError("invalid_snapshot_pointer")
-    with pointer.open("rb") as f:
-        raw=f.read(1025)
-    if len(raw)>1024:
-        raise ValueError("invalid_snapshot_pointer")
-    config=json.loads(raw)
-    if (not isinstance(config,dict) or not {"version","sha256"}<=set(config)
-            or set(config)-{"version","sha256","knownNonFinalDates"}
-            or not isinstance(config["sha256"],str) or not re.fullmatch("[a-f0-9]{64}",config["sha256"])):
-        raise ValueError("invalid_snapshot_pointer")
-    return Snapshot.load(root,config["version"],expected_sha256=config["sha256"],
-                         known_non_final_dates=config.get("knownNonFinalDates"))
+    return Snapshot.open_current(root)
 
 
 def main(argv=None):
     try:
         opts=parse(argv)
-        root=Path(__file__).resolve().parents[1]/"runtime/extension-data"
+        root=opts.root.absolute()
         data=read_sealed_snapshot(root)
         host=f"{opts.bind}:{opts.port}"
         app=build_app(Reader(data),host=host)

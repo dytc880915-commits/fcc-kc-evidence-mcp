@@ -12,7 +12,7 @@ from .normalize import read_file
 from .store import build, current
 from .summary import GROUPS, summarize
 
-DEFAULT = Path(__file__).resolve().parents[1] / "runtime" / "extension-data"
+DEFAULT = Path("runtime") / "extension-data"
 
 
 def main(argv=None):

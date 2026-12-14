@@ -19,3 +19,9 @@ inputs/
 !examples/fcc.csv
 !examples/fcc-correction.csv
 !examples/kc.csv
+build/
+dist/
+*.egg-info/
+*.whl
+*.tar.gz
+*.download

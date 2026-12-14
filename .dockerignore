@@ -9,6 +9,8 @@
 !tests/*.py
 !tests/requirements.txt
 !examples/
-!examples/*.csv
+!examples/fcc.csv
+!examples/fcc-correction.csv
+!examples/kc.csv
 !demo.py
 !LICENSE

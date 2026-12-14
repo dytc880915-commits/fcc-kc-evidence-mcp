@@ -4,6 +4,7 @@
 """Local inputs, lossless corrections, and failed promotions."""
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -130,3 +131,33 @@ class Pipeline(unittest.TestCase):
         path.write_text('{"FCC ID":"a","FCC ID":"b"}',encoding="utf-8")
         with self.assertRaisesRegex(ValueError,"duplicate_column"):
             list(read_file("FCC",path))
+
+    def test_independent_restore_and_reselect_prior_snapshot(self):
+        first = self.seed()
+        build(self.root, "v2", [("FCC", rows("fcc-correction"))], base="v1")
+        original = self.pointer.read_bytes()
+        backup = self.root / "restored"
+        for version in ("v2", "v1"):
+            dest = shutil.copytree(self.root / version, backup / version)
+            shutil.copyfile(dest / "snapshot.json", backup / "snapshot.json")
+            restored = current(backup)
+            self.assertEqual(restored.version, version)
+            self.assertEqual(Reader(restored).lookup_certification(
+                "FCC", "2TEST-A")["linkedFccApplicationCount"], 2)
+            expected = "Demo Lab South" if version == "v2" else "Demo Lab West"
+            result = summarize(restored, "FCC", "2026-11-01", "2026-11-30", ["lab"])
+            self.assertEqual(result["groups"][0]["lab"], expected)
+        self.assertNotEqual(restored.path, first.path)
+        self.assertFalse(restored.path.samefile(first.path))
+        self.assertEqual(original, self.pointer.read_bytes())
+
+    def test_ambiguous_or_extra_pointer_fields_stop_reader_and_writer(self):
+        self.seed()
+        pointer = self.pointer.read_text(encoding="utf-8")
+        for value in ('"version":"other"', '"extra":0', '"knownNonFinalDates":{}'):
+            self.pointer.write_text("{" + value + "," + pointer[1:], encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid_snapshot_pointer"):
+                current(self.root)
+            with self.assertRaisesRegex(ValueError, "invalid_snapshot_pointer"):
+                build(self.root, "v2", [("KC", self.kc)], base="v1")
+            self.assertFalse((self.root / "v2").exists())

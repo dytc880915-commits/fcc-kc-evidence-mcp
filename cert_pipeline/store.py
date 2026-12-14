@@ -100,14 +100,7 @@ def apply_batches(db, batches):
 
 
 def current(root):
-    path = root / "snapshot.json"
-    if path.is_symlink() or path.stat().st_size > 1024:
-        raise ValueError("invalid_pointer")
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data.get("sha256"), str):
-        raise ValueError("missing_digest")
-    return Snapshot.load(root, data["version"], expected_sha256=data["sha256"],
-                         known_non_final_dates=data.get("knownNonFinalDates"))
+    return Snapshot.open_current(root)
 
 
 @contextmanager

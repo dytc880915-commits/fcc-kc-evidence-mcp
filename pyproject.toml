@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fcc-kc-evidence-mcp"
+version = "1.0.0"
+description = "Build FCC/KC certification snapshots and query application evidence over local read-only MCP."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "dytc880915-commits" }]
+keywords = ["fcc", "kc", "mcp", "sqlite", "certification"]
+dependencies = []
+dynamic = ["optional-dependencies"]
+
+[project.urls]
+Source = "https://github.com/dytc880915-commits/fcc-kc-evidence-mcp"
+Issues = "https://github.com/dytc880915-commits/fcc-kc-evidence-mcp/issues"
+Documentation = "https://github.com/dytc880915-commits/fcc-kc-evidence-mcp/blob/v1.0.0/README.md"
+
+[project.scripts]
+fcc-kc = "cert_pipeline.__main__:main"
+fcc-kc-mcp = "extension_server.launch:main"
+
+[tool.setuptools]
+packages = ["cert_pipeline", "extension_server"]
+include-package-data = false
+
+[tool.setuptools.dynamic.optional-dependencies]
+mcp = {file = ["extension_server/requirements.txt"]}
+imports = {file = ["cert_pipeline/requirements.txt"]}
+browser = {file = ["cert_pipeline/playwright.txt"]}
